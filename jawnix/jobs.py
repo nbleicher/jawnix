@@ -12,7 +12,7 @@ IMPORT_JOB_KINDS = frozenset({"import_lead_upload"})
 # make_new_copy rebuilds a delivered file from its Distribution Events, so it
 # serializes with allocation on the fulfillment lane.
 FULFILLMENT_JOB_KINDS = frozenset({"allocate_request", "fulfill_round_robin", "telegram_action", "telegram_inventory_conflict_action", "make_new_copy"})
-NOTIFICATION_JOB_KINDS = frozenset({"notify_request", "update_notification", "licensed_states_changed", "deliver_request", "send_request_milestone_email", "send_registration_decision_email", "notify_nightly_review", "update_nightly_review_notification", "notify_telegram_action_failure"})
+NOTIFICATION_JOB_KINDS = frozenset({"notify_request", "update_notification", "licensed_states_changed", "deliver_request", "send_request_milestone_email", "send_registration_decision_email", "notify_nightly_review", "update_nightly_review_notification", "notify_telegram_action_failure", "notify_batch_screenshot"})
 WORKER_LANE_DEFAULT = "default"
 WORKER_LANE_FULFILLMENT = "fulfillment"
 WORKER_LANE_NOTIFICATIONS = "notifications"

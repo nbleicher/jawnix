@@ -11,6 +11,7 @@ import httpx
 from .config import Settings
 from .fulfillment import RequestActionContext, telegram_actions
 from .models import (
+    BatchScreenshot,
     InventoryConflict,
     LeadRequest,
     NightlyReview,
@@ -295,6 +296,20 @@ def _request_text(request: LeadRequest) -> str:
     return "\n".join(lines)
 
 
+def _screenshot_text(shot: BatchScreenshot, base_url: str) -> str:
+    request = shot.request
+    return "\n".join(
+        (
+            "Jawnix batch screenshot",
+            "",
+            f"Batch #{request.number} · {request.customer.name}",
+            f"The customer attached {shot.filename}.",
+            "",
+            f"{base_url.rstrip('/')}/app/admin/batches/{request.number}",
+        )
+    )
+
+
 def _keyboard(request: LeadRequest) -> dict:
     """Offer exactly what the Fulfillment workspace offers.
 
@@ -393,6 +408,19 @@ class TelegramClient:
                 "reply_markup": _keyboard(request),
             },
         )
+
+    def post_batch_screenshot(self, shot: BatchScreenshot) -> str:
+        """Tell the operator a Customer attached a screenshot to a batch."""
+        if not self.settings.telegram_chat_id:
+            raise RuntimeError("TELEGRAM_CHAT_ID is not configured.")
+        data = self._call(
+            "sendMessage",
+            {
+                "chat_id": self.settings.telegram_chat_id,
+                "text": _screenshot_text(shot, self.settings.public_base_url),
+            },
+        )
+        return str(data["result"]["message_id"])
 
     def answer_callback(self, callback_query_id: str, text: str = "Queued") -> None:
         if not callback_query_id:

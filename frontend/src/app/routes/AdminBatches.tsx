@@ -38,6 +38,7 @@ import {
 } from "../operator/actions";
 import { loadBatch } from "../operator/batch";
 import type { BatchDetail } from "../operator/batch";
+import { BatchScreenshotList } from "../customer/BatchScreenshots";
 import { BatchPanel, FillResult, availableFact, rotationFact } from "../operator/BatchPanel";
 import { LiveActivityStrip, ProgressActivityLog } from "../operator/BatchProgress";
 import {
@@ -556,6 +557,14 @@ export function AdminBatchRoute() {
             {batch.artifact ? (
               <Section title="File">
                 <FactList label="File" items={fileFacts(batch, now)} />
+              </Section>
+            ) : null}
+            {batch.screenshots?.length ? (
+              <Section
+                title="Customer screenshots"
+                description="What the customer's dialer found in this batch's files."
+              >
+                <BatchScreenshotList screenshots={batch.screenshots} label="Customer screenshots" />
               </Section>
             ) : null}
             {byState.length ? (

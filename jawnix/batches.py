@@ -17,6 +17,7 @@ from datetime import datetime, timezone
 from sqlalchemy import String, case, cast, exists, func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
+from .batch_screenshots import operator_screenshots
 from .billing import available_balance_cents
 from .fulfillment import OPEN_STATUSES, describe_request
 from .models import (
@@ -690,6 +691,7 @@ def describe_batch(
                 for other in recent
             ],
             "openLeadReports": open_reports,
+            "screenshots": operator_screenshots(db, item),
         }
     )
     return detail

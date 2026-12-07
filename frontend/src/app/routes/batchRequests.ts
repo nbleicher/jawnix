@@ -161,6 +161,16 @@ export interface BatchRequest {
   history: BatchEvent[];
   /** Leads per state once delivered; only on one batch's own read. */
   leads_by_state?: BatchStateCount[] | null;
+  /** Screenshots the Customer attached; only on one batch's own read. */
+  screenshots?: BatchScreenshot[] | null;
+}
+
+/** An image the Customer attached to a delivered batch. */
+export interface BatchScreenshot {
+  id: string;
+  filename: string;
+  uploaded_at: string;
+  href: string;
 }
 
 export interface RequestLimits {
@@ -261,7 +271,9 @@ export class BatchRequestError extends Error {
 async function mutate<T>(path: string, body?: unknown): Promise<T> {
   const response = await apiFetch(path, {
     method: "POST",
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    ...(body === undefined
+      ? {}
+      : { body: body instanceof FormData ? body : JSON.stringify(body) }),
   });
   const parsed = (await response.json().catch(() => ({}))) as ErrorBody;
   if (!response.ok) {
@@ -408,6 +420,16 @@ export function cancelBatchRequest(id: string): Promise<BatchRequest> {
 export function requestNewCopy(id: string): Promise<BatchRequest> {
   clearReadPrefetch();
   return mutate<BatchRequest>(`${WORKSPACE_PATH}/${id}/new-copy`).finally(clearReadPrefetch);
+}
+
+/** Attach a screenshot to a delivered batch; answers with the batch. */
+export function attachScreenshot(id: string, file: File): Promise<BatchRequest> {
+  const body = new FormData();
+  body.append("file", file);
+  clearReadPrefetch();
+  return mutate<BatchRequest>(`${WORKSPACE_PATH}/${id}/screenshots`, body).finally(
+    clearReadPrefetch,
+  );
 }
 
 export async function loadBatchRequest(reference: string): Promise<BatchRequest> {

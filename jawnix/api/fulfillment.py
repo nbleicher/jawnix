@@ -9,6 +9,7 @@ from ..activity import record_activity
 from ..auth import Principal, require_admin, require_principal
 from ..config import Settings, get_settings
 from ..batch_copies import ArtifactRebuildError, rebuild_expired_artifact
+from ..batch_screenshots import find_screenshot, screenshot_response
 from ..database import get_db
 from ..jobs import enqueue_job
 from ..models import LeadRequest
@@ -71,6 +72,21 @@ def admin_request_detail(
     if item is None:
         raise HTTPException(status_code=404, detail="Request was not found.")
     return describe_request(db, item)
+
+
+@router.get("/api/admin/requests/{request_id}/screenshots/{screenshot_id}")
+def admin_batch_screenshot(
+    request_id: uuid.UUID,
+    screenshot_id: uuid.UUID,
+    _: Principal = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    item = db.get(LeadRequest, request_id)
+    shot = find_screenshot(db, item, screenshot_id) if item is not None else None
+    response = screenshot_response(shot) if shot is not None else None
+    if response is None:
+        raise HTTPException(status_code=404, detail="Screenshot was not found.")
+    return response
 
 
 @router.get("/api/admin/requests/{request_id}/events")

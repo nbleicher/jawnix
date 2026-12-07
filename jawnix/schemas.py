@@ -695,6 +695,15 @@ class CustomerBatchStateCount(BaseModel):
     lead_count: int
 
 
+class CustomerBatchScreenshot(BaseModel):
+    """An image the Customer attached to a delivered batch."""
+
+    id: uuid.UUID
+    filename: str
+    uploaded_at: datetime
+    href: str
+
+
 class CustomerRequestDetail(BaseModel):
     """One Batch Request as the Customer application reads it."""
 
@@ -724,6 +733,8 @@ class CustomerRequestDetail(BaseModel):
     history: list[CustomerBatchEvent]
     #: Leads per state once delivered; read only for one batch's page.
     leads_by_state: list[CustomerBatchStateCount] | None = None
+    #: Screenshots the Customer attached; read only for one batch's page.
+    screenshots: list[CustomerBatchScreenshot] | None = None
 
 
 class CustomerRequestLimits(BaseModel):

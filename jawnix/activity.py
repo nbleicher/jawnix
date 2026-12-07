@@ -145,6 +145,7 @@ _ACTION_LABELS = {
     "batch_artifact_regenerated": "Batch file regenerated",
     "batch_request_notify": "Telegram re-notified",
     "batch_request_retry_delivery": "Batch delivery retried",
+    "batch_screenshot_attached": "Batch screenshot attached",
     "cooldown_window_updated": "Cooldown changed",
     "credit_purchase_settled_after_close": "Credit purchase settled late",
     "credit_wallet_adjusted": "Credit adjustment posted",
