@@ -60,6 +60,14 @@ export interface BatchFill extends BatchAvailability {
   rotation: BatchRotation | null;
 }
 
+/** An image the Customer attached to a delivered Batch. */
+export interface BatchScreenshotRecord {
+  id: string;
+  filename: string;
+  uploadedAt: string;
+  href: string;
+}
+
 export interface BatchDetail extends Omit<RequestDetail, "activityTimeline"> {
   number: number;
   href: string;
@@ -74,6 +82,7 @@ export interface BatchDetail extends Omit<RequestDetail, "activityTimeline"> {
   recentBatches: BatchRecentItem[];
   openLeadReports: number;
   rowsPerFile?: number;
+  screenshots: BatchScreenshotRecord[];
 }
 
 export function loadBatch(reference: string | number): Promise<BatchDetail> {

@@ -9,6 +9,7 @@ import {
   EMPTY_BATCH_REQUEST_WORKSPACE,
   EXPIRED_REQUEST,
   REPORTED_PHONE,
+  SCREENSHOT_PNG,
   WAITING_REQUEST,
   historyPage,
   mockBatchRequests,
@@ -220,6 +221,23 @@ test.describe("The batch page", () => {
       { eventId: "77", body: { reason: "wrong_state", details: "Listed in Florida, based in Georgia." } },
     ]);
     await expect(form.getByRole("textbox", { name: "Phone number" })).toHaveValue("");
+  });
+
+  test("attaches a screenshot of the duplicates per file", async ({ page }) => {
+    const state = await open(page, "./batches/1017");
+    const section = page.getByRole("region", { name: "Screenshots" });
+
+    await expect(section).toContainText("how many duplicate numbers each file had");
+    await section.getByLabel("Screenshot").setInputFiles({
+      name: "dialer-duplicates.png",
+      mimeType: "image/png",
+      buffer: SCREENSHOT_PNG,
+    });
+    await section.getByRole("button", { name: "Attach screenshot" }).click();
+
+    await expect(section.getByRole("status")).toHaveText("Screenshot attached. Noah sees it with this batch.");
+    await expect(section.getByRole("img", { name: "dialer-duplicates.png" })).toBeVisible();
+    expect(state.screenshots).toEqual(["dialer-duplicates.png"]);
   });
 
   test("a batch waiting for approval shows what is held and can be canceled", async ({ page }) => {

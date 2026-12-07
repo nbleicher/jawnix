@@ -1339,6 +1339,28 @@ class BatchArtifact(Base):
     request: Mapped[LeadRequest] = relationship(back_populates="artifact")
 
 
+class BatchScreenshot(Base):
+    """An image a Customer attached to a delivered batch, such as their
+    dialer's duplicate count per file. The operator reads it on the batch."""
+
+    __tablename__ = "batch_screenshots"
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    request_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("lead_requests.id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
+    )
+    uploaded_by: Mapped[str] = mapped_column(String(160), nullable=False)
+    filename: Mapped[str] = mapped_column(String(255), nullable=False)
+    content_type: Mapped[str] = mapped_column(String(32), nullable=False)
+    byte_count: Mapped[int] = mapped_column(Integer, nullable=False)
+    storage_path: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, nullable=False
+    )
+    request: Mapped[LeadRequest] = relationship()
+
+
 class LeadUpload(Base):
     __tablename__ = "lead_uploads"
     __table_args__ = (

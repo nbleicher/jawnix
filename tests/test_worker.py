@@ -790,3 +790,82 @@ def test_edit_target_missing_reposts_and_rewrites_notification(
             select(Notification).where(Notification.request_id == request_id)
         ).id == notification_id
     engine.dispose()
+
+
+def test_batch_screenshot_notice_names_the_batch_and_retries_a_telegram_outage(
+    tmp_path, monkeypatch
+):
+    from jawnix.models import BatchScreenshot
+
+    engine = create_engine(f"sqlite:///{tmp_path / 'screenshot-notice.db'}")
+    factory = sessionmaker(bind=engine, expire_on_commit=False)
+    Base.metadata.create_all(engine)
+    with factory.begin() as session:
+        customer = Agent(slug="screenshot-notice", name="Northstar Insurance")
+        request = LeadRequest(
+            user_id=uuid.uuid4(),
+            agent=customer,
+            lead_count=5,
+            state_mode="selected",
+            states_snapshot=["FL"],
+            delivery_email="notice@example.com",
+            status="delivered",
+        )
+        session.add_all([customer, request])
+        session.flush()
+        shot = BatchScreenshot(
+            request_id=request.id,
+            uploaded_by=str(uuid.uuid4()),
+            filename="dialer-duplicates.png",
+            content_type="image/png",
+            byte_count=10,
+            storage_path=str(tmp_path / "shot.png"),
+        )
+        session.add(shot)
+        session.flush()
+        job = Job(
+            kind="notify_batch_screenshot",
+            payload={"screenshot_id": str(shot.id)},
+            status=JobStatus.running.value,
+            attempts=1,
+        )
+        session.add(job)
+        session.flush()
+        job_id, number = job.id, request.number
+
+    settings = Settings(
+        TELEGRAM_BOT_TOKEN="token",
+        TELEGRAM_CHAT_ID="99",
+        JAWNIX_PUBLIC_BASE_URL="https://jawnix.example/",
+    )
+    sent: list[dict] = []
+
+    def post(url, json, timeout):
+        sent.append(json)
+        if len(sent) == 1:
+            return EmailResponse(503, {"ok": False, "description": "Bad Gateway"})
+        return EmailResponse(200, {"ok": True, "result": {"message_id": 41}})
+
+    monkeypatch.setattr("jawnix.worker.SessionLocal", factory)
+    monkeypatch.setattr("jawnix.worker.get_settings", lambda: settings)
+    monkeypatch.setattr("jawnix.telegram.httpx.post", post)
+
+    process_job(job_id)
+    with factory() as session:
+        job = session.get(Job, job_id)
+        assert job.status == JobStatus.queued.value
+        assert "Bad Gateway" in job.last_error
+
+    process_job(job_id)
+    with factory() as session:
+        job = session.get(Job, job_id)
+        assert job.status == JobStatus.complete.value
+        assert job.payload["message_id"] == "41"
+    assert sent[-1]["chat_id"] == "99"
+    assert sent[-1]["text"] == (
+        "Jawnix batch screenshot\n\n"
+        f"Batch #{number} · Northstar Insurance\n"
+        "The customer attached dialer-duplicates.png.\n\n"
+        f"https://jawnix.example/app/admin/batches/{number}"
+    )
+    engine.dispose()

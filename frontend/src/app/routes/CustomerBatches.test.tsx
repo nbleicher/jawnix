@@ -211,6 +211,40 @@ describe("CustomerBatchRoute", () => {
     expect(JSON.parse(String(report[1].body))).toEqual({ reason: "duplicate", details: "" });
   });
 
+  it("attaches a screenshot and shows it on the batch", async () => {
+    const user = userEvent.setup();
+    const shot = {
+      id: "shot-1",
+      filename: "dupes.png",
+      uploaded_at: day(0),
+      href: `/api/me/batch-requests/${EXPIRED.id}/screenshots/shot-1`,
+    };
+    const fetchMock = stubFetch((url) =>
+      url === `/api/me/batch-requests/${EXPIRED.id}/screenshots`
+        ? new Response(JSON.stringify({ ...EXPIRED, screenshots: [shot] }), { status: 201 })
+        : new Response("{}", { status: 503 }),
+    );
+    await renderAt("/app/batches/1017", { ...EXPIRED, screenshots: [] });
+    const section = screen.getByRole("region", { name: "Screenshots" });
+
+    await user.click(within(section).getByRole("button", { name: "Attach screenshot" }));
+    expect(within(section).getByText("Choose a screenshot to attach.")).toBeVisible();
+
+    const file = new File(["png"], "dupes.png", { type: "image/png" });
+    await user.upload(within(section).getByLabelText("Screenshot"), file);
+    await user.click(within(section).getByRole("button", { name: "Attach screenshot" }));
+
+    await waitFor(() =>
+      expect(within(section).getByRole("status")).toHaveTextContent("Screenshot attached."),
+    );
+    const link = within(section).getByRole("link", { name: "dupes.png dupes.png" });
+    expect(link).toHaveAttribute("href", shot.href);
+    const upload = fetchMock.mock.calls.find(
+      ([url]) => String(url) === `/api/me/batch-requests/${EXPIRED.id}/screenshots`,
+    ) as unknown as [string, RequestInit];
+    expect((upload[1].body as FormData).get("file")).toBeInstanceOf(File);
+  });
+
   it("an open batch shows what is held and what is still to come", async () => {
     stubFetch(() => new Response("{}", { status: 503 }));
     await renderAt("/app/batches/1042", WAITING);
@@ -218,6 +252,7 @@ describe("CustomerBatchRoute", () => {
     expect(screen.getByRole("region", { name: "Charge" })).toHaveTextContent("Held until delivery$125.00");
     expect(screen.getByText("Noah reviews each request. We email you when your batch is ready to download.")).toBeVisible();
     expect(screen.queryByRole("region", { name: "Report a bad lead" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Screenshots" })).toBeNull();
     expect(screen.getByRole("button", { name: "Cancel Batch #1042" })).toBeVisible();
   });
 

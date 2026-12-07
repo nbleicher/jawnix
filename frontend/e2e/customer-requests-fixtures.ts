@@ -153,6 +153,13 @@ interface StateCount {
   lead_count: number;
 }
 
+interface Screenshot {
+  id: string;
+  filename: string;
+  uploaded_at: string;
+  href: string;
+}
+
 /** One batch as `/api/me/batch-requests` returns it. */
 export function makeBatch(
   spec: BatchSpec,
@@ -180,6 +187,7 @@ export function makeBatch(
     cost: cost(spec),
     history: history(spec),
     leads_by_state: extra.leads_by_state ?? null,
+    screenshots: null as Screenshot[] | null,
   };
 }
 
@@ -419,7 +427,15 @@ export interface BatchRequestMockState {
   artifactDownloads: string[];
   lookups: Array<Record<string, unknown>>;
   reports: Array<{ eventId: string; body: Record<string, unknown> }>;
+  /** Filenames of attached screenshots, in order. */
+  screenshots: string[];
 }
+
+/** A 1x1 PNG served for every attached screenshot. */
+export const SCREENSHOT_PNG = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=",
+  "base64",
+);
 
 function json(route: Route, value: unknown, status = 200) {
   return route.fulfill({
@@ -448,6 +464,7 @@ export async function mockBatchRequests(
     artifactDownloads: [],
     lookups: [],
     reports: [],
+    screenshots: [],
   };
   const workspace = options.workspace ?? BATCH_REQUEST_WORKSPACE;
   const bySubmissionKey = new Map<string, MockBatch>();
@@ -496,6 +513,33 @@ export async function mockBatchRequests(
       body: isZip ? Buffer.from("PK\x05\x06" + "\x00".repeat(18), "binary") : "phone,title,state\n",
     });
   });
+
+  await page.route(/\/api\/me\/batch-requests\/[^/]+\/screenshots$/, (route) => {
+    const id = new URL(route.request().url()).pathname.split("/").at(-2) ?? "";
+    const body = route.request().postDataBuffer()?.toString("latin1") ?? "";
+    const filename = /filename="([^"]+)"/.exec(body)?.[1] ?? "screenshot.png";
+    state.screenshots.push(filename);
+    const item = find(id) ?? EXPIRED_REQUEST;
+    const shotId = `shot-${state.screenshots.length}`;
+    const attached: MockBatch = {
+      ...item,
+      screenshots: [
+        ...(item.screenshots ?? []),
+        {
+          id: shotId,
+          filename,
+          uploaded_at: local(11, 9, 10, 5),
+          href: `/api/me/batch-requests/${item.id}/screenshots/${shotId}`,
+        },
+      ],
+    };
+    changed.set(attached.id, attached);
+    return json(route, attached, 201);
+  });
+
+  await page.route(/\/api\/me\/batch-requests\/[^/]+\/screenshots\/[^/]+$/, (route) =>
+    route.fulfill({ status: 200, contentType: "image/png", body: SCREENSHOT_PNG }),
+  );
 
   await page.route(/\/api\/me\/batch-requests\/[^/]+\/cancel$/, (route) => {
     const id = new URL(route.request().url()).pathname.split("/").at(-2) ?? "";

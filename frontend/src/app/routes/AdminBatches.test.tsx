@@ -88,6 +88,7 @@ function batch(overrides: Partial<BatchDetail> = {}): BatchDetail {
       },
     ],
     openLeadReports: 0,
+    screenshots: [],
     ...overrides,
   };
 }
@@ -299,6 +300,23 @@ describe("the Batch page", () => {
     expect(within(byState).getByText("Dental")).toBeVisible();
     expect(within(byState).getByText("25,000")).toBeVisible();
     expect(screen.getByText("Delivery failed")).toBeVisible();
+  });
+
+  it("shows the customer's screenshots only when there are some", () => {
+    const href = `/api/admin/requests/${ID}/screenshots/shot-1`;
+    renderBatch(
+      batch({
+        screenshots: [{ id: "shot-1", filename: "dupes.png", uploadedAt: "2026-12-07T10:00:00Z", href }],
+      }),
+    );
+    const shots = screen.getByRole("region", { name: "Customer screenshots" });
+    expect(within(shots).getByRole("img", { name: "dupes.png" })).toHaveAttribute("src", href);
+    expect(within(shots).getByRole("link")).toHaveAttribute("href", href);
+  });
+
+  it("has no screenshot section for a batch without screenshots", () => {
+    renderBatch(batch());
+    expect(screen.queryByRole("region", { name: "Customer screenshots" })).toBeNull();
   });
 
   it("reads activity as who did what, in words", () => {

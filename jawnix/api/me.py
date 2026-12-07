@@ -5,9 +5,11 @@ import zipfile
 from urllib.parse import quote
 from fastapi import (
     Depends,
+    File,
     HTTPException,
     Query,
     Response,
+    UploadFile,
 )
 from fastapi.responses import FileResponse, StreamingResponse
 from sqlalchemy import select
@@ -26,6 +28,12 @@ from ..customer_requests import (
     submit_request,
 )
 from ..batch_copies import NewCopyRefused, request_new_copy
+from ..batch_screenshots import (
+    ScreenshotRefused,
+    attach_screenshot,
+    find_screenshot,
+    screenshot_response,
+)
 from ..database import get_db
 from ..licensed_states import (
     LicensedStateApplyResult,
@@ -221,6 +229,66 @@ def request_batch_new_copy(
     if not created:
         response.status_code = 200
     return customer_batch(db, item, with_states=True)
+
+
+@router.post(
+    "/api/me/batch-requests/{request_id}/screenshots",
+    response_model=CustomerRequestDetail,
+    status_code=201,
+)
+def attach_batch_screenshot(
+    request_id: uuid.UUID,
+    file: UploadFile = File(...),
+    principal: Principal = Depends(require_principal),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+):
+    """Attach an image to a delivered batch, such as the duplicate count per
+    file from the Customer's dialer. The operator reads it on the batch."""
+
+    if principal.role != "customer" or principal.audience != "customer":
+        raise HTTPException(status_code=403, detail="Customer access required.")
+    profile = _current_customer_profile(db, principal)
+    item = find_customer_batch(
+        db,
+        str(request_id),
+        request_history_scope(profile, principal.user_id),
+        for_update=True,
+    )
+    if item is None:
+        raise HTTPException(status_code=404, detail="Request was not found.")
+    try:
+        attach_screenshot(
+            db,
+            item,
+            stream=file.file,
+            filename=file.filename,
+            actor_id=principal.user_id,
+            settings=settings,
+        )
+    except ScreenshotRefused as exc:
+        db.rollback()
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from None
+    db.commit()
+    return customer_batch(db, item, with_states=True)
+
+
+@router.get("/api/me/batch-requests/{request_id}/screenshots/{screenshot_id}")
+def customer_batch_screenshot(
+    request_id: uuid.UUID,
+    screenshot_id: uuid.UUID,
+    principal: Principal = Depends(require_principal),
+    db: Session = Depends(get_db),
+):
+    profile = _current_customer_profile(db, principal)
+    item = find_customer_batch(
+        db, str(request_id), request_history_scope(profile, principal.user_id)
+    )
+    shot = find_screenshot(db, item, screenshot_id) if item is not None else None
+    response = screenshot_response(shot) if shot is not None else None
+    if response is None:
+        raise HTTPException(status_code=404, detail="Screenshot was not found.")
+    return response
 
 
 @router.post(

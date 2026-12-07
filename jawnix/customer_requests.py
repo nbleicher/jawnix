@@ -28,6 +28,7 @@ from sqlalchemy.sql.elements import ColumnElement
 from .customer_history import request_history_scope
 
 from .batch_copies import can_ask_for_copy, pending_copy_ids
+from .batch_screenshots import customer_screenshots
 from .billing import (
     BillingError,
     place_batch_hold,
@@ -448,12 +449,14 @@ def customer_batch(
     with_states: bool = False,
     now: datetime | None = None,
 ) -> CustomerRequestDetail:
-    """One batch as the Customer reads it; its page adds leads per state."""
+    """One batch as the Customer reads it; its page adds leads per state and
+    the screenshots the Customer attached."""
 
     moment = now or datetime.now(timezone.utc)
     detail = customer_batches(db, [item], now=moment)[0]
     if with_states:
         detail.leads_by_state = leads_by_state(db, item)
+        detail.screenshots = customer_screenshots(db, item)
     return detail
 
 

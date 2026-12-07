@@ -27,6 +27,7 @@ import {
   NewCopyButton,
 } from "../customer/BatchActions";
 import type { BatchActionResult } from "../customer/BatchActions";
+import { AttachScreenshotForm, BatchScreenshotList } from "../customer/BatchScreenshots";
 import { batchLabel, batchName } from "../customer/batchLabel";
 import {
   batchAction,
@@ -56,8 +57,9 @@ import "./CustomerBatches.css";
 /**
  * Batches (CP3): every batch the Customer has requested, a page at a time,
  * with one action per row; and the batch page with its file, leads per
- * state, charge, history, a new copy of an expired file, and "Report a bad
- * lead". Supply stays hidden: nothing here says what is available.
+ * state, charge, history, a new copy of an expired file, screenshots the
+ * Customer attaches, and "Report a bad lead". Supply stays hidden: nothing
+ * here says what is available.
  */
 
 const REQUEST_EVENTS = "/api/me/batch-requests/events";
@@ -499,6 +501,24 @@ function BatchPage({ initial }: { initial: BatchRequest }) {
             <Section title="Files">
               <FactList label="Files" items={fileFacts(batch, now)} />
             </Section>
+            {delivered ? (
+              <Section
+                title="Screenshots"
+                description="Show us what your dialer found in these files, such as how many duplicate numbers each file had."
+              >
+                <BatchScreenshotList
+                  screenshots={batch.screenshots ?? []}
+                  label={`Screenshots for ${batchName(batch)}`}
+                />
+                <AttachScreenshotForm
+                  batch={batch}
+                  onAttached={(next) => {
+                    revision.current += 1;
+                    setBatch(next);
+                  }}
+                />
+              </Section>
+            ) : null}
             {delivered ? (
               <Section title="Report a bad lead">
                 <ReportLeadForm batch={batch} />

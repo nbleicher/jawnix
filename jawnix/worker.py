@@ -9,6 +9,7 @@ from sqlalchemy import select, text
 
 from .allocation import allocate_request, fulfill_round_robin
 from .batch_copies import NEW_COPY_JOB, make_new_copy
+from .batch_screenshots import SCREENSHOT_NOTICE_JOB
 from .config import get_settings
 from .database import SessionLocal
 from .delivery import deliver_request, mark_delivery_failed
@@ -32,6 +33,7 @@ from .registration_emails import (
     send_registration_email,
 )
 from .models import (
+    BatchScreenshot,
     CustomerRegistration,
     ExclusionList,
     Job,
@@ -664,6 +666,16 @@ def process_job(job_id: int) -> None:
                     **job.payload,
                     "message_id": message_id,
                 }
+            elif job.kind == SCREENSHOT_NOTICE_JOB:
+                shot = session.get(
+                    BatchScreenshot, uuid.UUID(str(job.payload["screenshot_id"]))
+                )
+                if shot is None:
+                    raise LookupError("Batch screenshot was not found.")
+                job.payload = {
+                    **job.payload,
+                    "message_id": telegram.post_batch_screenshot(shot),
+                }
             elif job.kind == REGISTRATION_EMAIL_JOB:
                 if job.status == JobStatus.complete.value:
                     return
@@ -710,7 +722,7 @@ def process_job(job_id: int) -> None:
                     upload.error = "Import interrupted. It will retry automatically." if retry else "Import interrupted. Retry this upload."
                 return
             if (
-                job.kind in NOTIFY_REQUEST_JOB_KINDS
+                job.kind in NOTIFY_REQUEST_JOB_KINDS | {SCREENSHOT_NOTICE_JOB}
                 and isinstance(exc, TelegramTransientError)
                 and job.attempts < TELEGRAM_NOTIFY_MAX_ATTEMPTS
             ):

@@ -21,7 +21,7 @@ from sqlalchemy.orm import sessionmaker
 
 from jawnix.allocation import allocate_request
 from jawnix.api import app
-from jawnix.auth import Principal, require_principal
+from jawnix.auth import Principal, require_admin, require_principal
 from jawnix.batch_copies import (
     NEW_COPY_ACTOR,
     NEW_COPY_JOB,
@@ -519,3 +519,93 @@ def test_report_lookup_finds_the_lead_only_within_the_batch(session, settings):
     assert elsewhere.status_code == 404
     assert report.status_code == 201
     assert report.json()["reason"] == "wrong_state"
+
+
+# --- Screenshots --------------------------------------------------------------
+
+PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64
+
+
+def _attach(client: TestClient, item: LeadRequest, content: bytes = PNG, name: str = "dupes.png"):
+    return client.post(
+        f"/api/me/batch-requests/{item.id}/screenshots",
+        files={"file": (name, content, "image/png")},
+    )
+
+
+def test_a_customer_attaches_a_screenshot_and_the_operator_sees_it(session, settings):
+    user_id, customer = _customer(session)
+    item = _delivered(session, settings, user_id, customer)
+    client = _authenticate(session, user_id, settings)
+
+    attached = _attach(client, item)
+
+    assert attached.status_code == 201, attached.text
+    [shot] = attached.json()["screenshots"]
+    assert shot["filename"] == "dupes.png"
+    assert _detail(client, item)["screenshots"] == [shot]
+    image = client.get(shot["href"])
+    assert image.status_code == 200
+    assert image.content == PNG
+    assert image.headers["content-type"] == "image/png"
+    assert image.headers["x-content-type-options"] == "nosniff"
+    audit = session.scalar(
+        select(AuditEntry).where(AuditEntry.action == "batch_screenshot_attached")
+    )
+    assert audit is not None
+    assert audit.target_id == str(item.id)
+    assert audit.actor_user_id == str(user_id)
+    notice = session.scalar(select(Job).where(Job.kind == "notify_batch_screenshot"))
+    assert notice is not None
+    assert notice.payload == {"screenshot_id": shot["id"]}
+    # Not batch work: the batch page never reads the notice as running.
+    assert notice.request_id is None
+
+    app.dependency_overrides[require_admin] = lambda: Principal(
+        user_id=uuid.uuid4(), email="admin@example.com", role="admin", csrf="test"
+    )
+    batch = client.get(f"/api/admin/batches/{item.number}").json()
+    [seen] = batch["screenshots"]
+    assert seen["filename"] == "dupes.png"
+    assert client.get(seen["href"]).content == PNG
+
+
+def test_screenshots_are_refused_for_non_images_open_and_foreign_batches(session, settings):
+    user_id, customer = _customer(session)
+    delivered = _delivered(session, settings, user_id, customer)
+    pending = _request(session, user_id, customer, status=RequestStatus.pending.value)
+    other_user, other_customer = _customer(session)
+    foreign = _request(session, other_user, other_customer, status=RequestStatus.delivered.value)
+    session.commit()
+    client = _authenticate(session, user_id, settings)
+
+    not_an_image = _attach(client, delivered, b"<svg onload=alert(1)>", "dupes.png")
+    open_batch = _attach(client, pending)
+    foreign_batch = _attach(client, foreign)
+
+    assert not_an_image.status_code == 422
+    assert open_batch.status_code == 409
+    assert foreign_batch.status_code == 404
+    assert _detail(client, delivered)["screenshots"] == []
+    # Another Customer's screenshot is not found, even by its exact address.
+    owner = _authenticate(session, other_user, settings)
+    theirs = _attach(owner, foreign).json()["screenshots"][0]
+    client = _authenticate(session, user_id, settings)
+    assert client.get(theirs["href"]).status_code == 404
+
+
+def test_screenshots_are_bounded_in_size_and_count(session, settings, monkeypatch):
+    user_id, customer = _customer(session)
+    item = _delivered(session, settings, user_id, customer)
+    client = _authenticate(session, user_id, settings)
+    monkeypatch.setattr("jawnix.batch_screenshots.MAX_SCREENSHOT_BYTES", len(PNG))
+    monkeypatch.setattr("jawnix.batch_screenshots.MAX_SCREENSHOTS_PER_BATCH", 1)
+
+    too_large = _attach(client, item, PNG + b"\x00")
+    first = _attach(client, item)
+    second = _attach(client, item)
+
+    assert too_large.status_code == 413
+    assert first.status_code == 201
+    assert second.status_code == 409
+    assert len(list((Path(settings.batch_dir) / "screenshots").iterdir())) == 1
