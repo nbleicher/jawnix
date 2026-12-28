@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from .models import Job, JobStatus
 
-IMPORT_JOB_KINDS = frozenset({"import_lead_upload"})
+IMPORT_JOB_KINDS = frozenset({"import_lead_upload", "import_scraped_leads"})
 # make_new_copy rebuilds a delivered file from its Distribution Events, so it
 # serializes with allocation on the fulfillment lane.
 FULFILLMENT_JOB_KINDS = frozenset({"allocate_request", "fulfill_round_robin", "telegram_action", "telegram_inventory_conflict_action", "make_new_copy"})

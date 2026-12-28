@@ -16,6 +16,7 @@ from jawnix.nightly import (
     activate_scheduled_scraper_configuration,
     run_scheduled_nightly_review,
 )
+from jawnix.scraped_leads import IMPORT_SCRAPED_LEADS_JOB
 from .scraper import run_nightly_attempt
 
 
@@ -75,11 +76,34 @@ def enqueue_nightly_clean_expiry(
     return now.date()
 
 
+def enqueue_daily_scraped_leads(
+    settings: Settings,
+    *,
+    now: datetime,
+    last_enqueued: date | None,
+) -> date | None:
+    """Queue the scraped lead import once per UTC day.
+
+    The Scraper writes its export files at 08:00 UTC, before the nightly hour.
+    """
+    if (
+        not settings.scraper_ops_url
+        or now.hour < settings.nightly_review_hour_utc
+        or last_enqueued == now.date()
+    ):
+        return last_enqueued
+    with SessionLocal.begin() as session:
+        enqueue_job(session, IMPORT_SCRAPED_LEADS_JOB)
+    log.info("Queued the daily scraped lead import")
+    return now.date()
+
+
 def run() -> None:
     settings = get_settings()
     cleaned_date = None
     inventory_refresh_date = None
     clean_expiry_date = None
+    scraped_leads_date = None
     while True:
         try:
             now = datetime.now(timezone.utc)
@@ -127,6 +151,14 @@ def run() -> None:
             )
         except Exception:
             log.exception("Nightly Clean inventory expiry was not queued")
+        try:
+            scraped_leads_date = enqueue_daily_scraped_leads(
+                settings,
+                now=datetime.now(timezone.utc),
+                last_enqueued=scraped_leads_date,
+            )
+        except Exception:
+            log.exception("Daily scraped lead import was not queued")
         if cleaned_date != datetime.now(timezone.utc).date():
             try:
                 with SessionLocal.begin() as session:
