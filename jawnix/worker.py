@@ -50,6 +50,7 @@ from .models import (
     SourceRecommendation,
     utcnow,
 )
+from .scraped_leads import IMPORT_SCRAPED_LEADS_JOB, import_scraped_leads
 from .telegram import (
     TELEGRAM_NOTIFY_MAX_ATTEMPTS,
     TelegramClient,
@@ -641,6 +642,8 @@ def process_job(job_id: int) -> None:
             elif job.kind == IMPORT_JOB:
                 import_lead_upload(uuid.UUID(str(job.payload["upload_id"])), settings,
                                    session_factory=SessionLocal, job_id=job.id)
+            elif job.kind == IMPORT_SCRAPED_LEADS_JOB:
+                import_scraped_leads(session, settings)
             elif job.kind == "deliver_request":
                 deliver_request(session, uuid.UUID(str(job.request_id)), settings)
             elif job.kind == NEW_COPY_JOB:
@@ -738,7 +741,8 @@ def process_job(job_id: int) -> None:
                 job.last_error = str(exc)[:4000]
                 return
             retryable_ingestion = (
-                job.kind in INGESTION_JOB_TARGETS and job.attempts < 3
+                job.kind in {*INGESTION_JOB_TARGETS, IMPORT_SCRAPED_LEADS_JOB}
+                and job.attempts < 3
             )
             job.status = (
                 JobStatus.queued.value
