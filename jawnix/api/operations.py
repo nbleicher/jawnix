@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import date, datetime
+from zoneinfo import ZoneInfo
 from fastapi import Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 from ..activity import ACTIVITY_PAGE_SIZE, activity_filters, query_activity
@@ -12,6 +13,7 @@ from ..operations_overview import OperationsOverview, operations_overview
 from ..search import search as operator_search
 from ..today import today as operator_today
 from ..insights import operator_insights
+from ..weekly_purchases import weekly_purchases
 from ..operator_setup import operator_setup
 from fastapi import APIRouter
 
@@ -53,6 +55,25 @@ def admin_insights(
     """The Insights page in one read: money, deliveries, reports, trends,
     Source Performance, and the Nightly Review history."""
     return operator_insights(db)
+
+
+@router.get("/api/admin/weekly-purchases")
+def admin_weekly_purchases(
+    week: date | None = Query(default=None, ge=date(2000, 1, 1)),
+    tz: str = Query(default="UTC", max_length=64),
+    _: Principal = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    """What each Customer bought on each day of one Sunday-to-Saturday week.
+
+    ``tz`` is the operator's time zone, so a day is their day rather than the
+    server's.
+    """
+    try:
+        zone = ZoneInfo(tz)
+    except (KeyError, ValueError, OSError):
+        raise HTTPException(status_code=422, detail="Unknown time zone.") from None
+    return weekly_purchases(db, zone=zone, week=week)
 
 
 @router.get("/api/admin/setup")

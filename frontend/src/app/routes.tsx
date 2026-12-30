@@ -204,6 +204,10 @@ export const router = createBrowserRouter(
               path: "insights/sources",
               lazy: lazyPage("AdminSourcePerformance", "AdminSourcePerformanceRoute", "sourcePerformanceLoader"),
             },
+            {
+              path: "insights/purchases",
+              lazy: lazyPage("AdminWeeklyPurchases", "AdminWeeklyPurchasesRoute", "weeklyPurchasesLoader"),
+            },
             // Setup indexes the occasional tools. Acquisition's remaining
             // pieces live under it; its decisions are on Today.
             {

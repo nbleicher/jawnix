@@ -83,6 +83,7 @@ const ROUTES = [
   `./admin/fulfillment/reports/${OPEN_REPORT_ID}`,
   "./admin/insights",
   "./admin/insights/sources",
+  "./admin/insights/purchases",
   "./admin/setup",
   "./admin/setup?area=billing",
   "./admin/setup/configurations",

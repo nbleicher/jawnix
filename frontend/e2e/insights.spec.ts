@@ -67,6 +67,35 @@ test("a Telegram nightly review link lands on the nightly reviews", async ({ pag
   await expect(reviews.getByText(/Telegram delivery needs reconciling/)).toBeVisible();
 });
 
+test("Weekly purchases shows seven days with totals, a week at a time", async ({ page }) => {
+  await page.goto("./admin/insights");
+  await page.getByRole("link", { name: "Weekly purchases" }).click();
+
+  await expect(page).toHaveURL(/\/app\/admin\/insights\/purchases$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Weekly purchases" })).toBeVisible();
+  const wednesday = page.getByRole("region", { name: /^Wed Dec 30/ });
+  await expect(wednesday.getByRole("listitem")).toContainText("10,000 leads");
+  await expect(wednesday.getByRole("listitem")).toContainText("$50.00");
+  await expect(wednesday).toContainText("498,500 leads");
+  await expect(page.getByRole("region", { name: /^Thu Dec 31/ })).toContainText("Upcoming");
+  await expect(page.getByRole("button", { name: "Next week" })).toBeDisabled();
+
+  await page.getByRole("link", { name: "Previous week" }).click();
+  await expect(page).toHaveURL(/\?week=2026-12-20$/);
+  await expect(page.getByRole("region", { name: /^Wed Dec 23/ })).toBeVisible();
+  await page.getByRole("link", { name: "Next week" }).click();
+  await expect(page.getByRole("region", { name: /^Wed Dec 30/ })).toBeVisible();
+});
+
+test("Weekly purchases never scrolls the page sideways", async ({ page }) => {
+  await page.goto("./admin/insights/purchases");
+  await expect(page.getByRole("region", { name: /^Sat Jan 2/ })).toBeVisible();
+
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+    await page.evaluate(() => window.innerWidth),
+  );
+});
+
 test("fits the phone without sideways scrolling", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "mobile", "Phone layout only");
   await page.goto("./admin/insights");

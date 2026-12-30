@@ -11,6 +11,7 @@ const pages = {
   AdminAcquisition: () => import("./routes/AdminAcquisition"),
   AdminAcquisitionDetails: () => import("./routes/AdminAcquisitionDetails"),
   AdminSourcePerformance: () => import("./routes/AdminSourcePerformance"),
+  AdminWeeklyPurchases: () => import("./routes/AdminWeeklyPurchases"),
   AdminCustomers: () => import("./routes/AdminCustomers"),
   AdminCustomerDetails: () => import("./routes/AdminCustomerDetails"),
   AdminAgencies: () => import("./routes/AdminAgencies"),
