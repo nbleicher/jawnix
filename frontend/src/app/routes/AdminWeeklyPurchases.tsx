@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import type { LoaderFunctionArgs } from "react-router";
 import { Link, useLoaderData } from "react-router";
 
@@ -15,7 +16,8 @@ import "./AdminWeeklyPurchases.css";
 /**
  * Weekly purchases: seven days side by side, each listing what every
  * Customer bought that day, with the day's total and the week's running
- * total beneath it.
+ * total beneath it. A Customer keeps one row all week, so a row reads
+ * across the days.
  *
  * Mirrors `weekly_purchases` in jawnix/weekly_purchases.py.
  */
@@ -73,7 +75,19 @@ function Figures({ leads, cents }: Amount) {
   );
 }
 
-function Day({ day }: { day: PurchaseDay }) {
+/** Everyone who bought this week, one row each: the week's largest first. */
+function weekCustomers(days: PurchaseDay[]): RecordLink[] {
+  const week = new Map<number, { customer: RecordLink; cents: number }>();
+  for (const row of days.flatMap((day) => day.customers)) {
+    const cents = (week.get(row.customer.id)?.cents ?? 0) + row.cents;
+    week.set(row.customer.id, { customer: row.customer, cents });
+  }
+  return [...week.values()]
+    .sort((a, b) => b.cents - a.cents || a.customer.name.localeCompare(b.customer.name))
+    .map((row) => row.customer);
+}
+
+function Day({ day, customers }: { day: PurchaseDay; customers: RecordLink[] }) {
   const date = new Date(noon(day.date));
   const weekday = date.toLocaleString("en-US", { weekday: "short" });
   // Against itself, so the year stays in the week's heading.
@@ -83,12 +97,17 @@ function Day({ day }: { day: PurchaseDay }) {
       <h3 className="jx-week__date">{label}</h3>
       {day.customers.length ? (
         <ul className="jx-week__customers">
-          {day.customers.map((row) => (
-            <li key={row.customer.id}>
-              <Link to={routePath(row.customer.href)}>{row.customer.name}</Link>
-              <Figures leads={row.leads} cents={row.cents} />
-            </li>
-          ))}
+          {customers.map((customer) => {
+            const row = day.customers.find((bought) => bought.customer.id === customer.id);
+            // Holds the Customer's row open on a day they bought nothing.
+            if (!row) return <li key={customer.id} aria-hidden="true" />;
+            return (
+              <li key={customer.id}>
+                <Link to={routePath(customer.href)}>{customer.name}</Link>
+                <Figures leads={row.leads} cents={row.cents} />
+              </li>
+            );
+          })}
         </ul>
       ) : (
         <Text size="sm" tone="muted" className="jx-week__none">
@@ -119,6 +138,7 @@ export function AdminWeeklyPurchasesRoute() {
   const data = useLoaderData<WeeklyPurchasesData>();
   const now = new Date();
   useDocumentTitle("Weekly purchases");
+  const customers = weekCustomers(data.days);
   const range = `${formatDay(noon(data.weekStart), now)} – ${formatDay(noon(data.weekEnd), now)}`;
 
   return (
@@ -146,9 +166,12 @@ export function AdminWeeklyPurchasesRoute() {
       </Cluster>
 
       <div className="jx-week">
-        <div className="jx-week__days">
+        <div
+          className="jx-week__days"
+          style={{ "--jx-week-customers": Math.max(customers.length, 1) } as CSSProperties}
+        >
           {data.days.map((day) => (
-            <Day key={day.date} day={day} />
+            <Day key={day.date} day={day} customers={customers} />
           ))}
         </div>
         <div className="jx-week__total">
