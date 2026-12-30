@@ -111,6 +111,74 @@ export const INSIGHTS = {
   ],
 };
 
+type Purchase = [id: number, name: string, leads: number];
+
+const BUSY_WEEK: Purchase[][] = [
+  [],
+  [
+    [1, "Summit Benefits Group", 150_000],
+    [2, "Ridgeline Benefits", 100_000],
+    [3, "Gulfshore Advisors", 50_000],
+    [4, "Prairie State Benefits", 25_000],
+    [5, "Harbor Insurance Group", 20_000],
+    [6, "Lakeside Health Partners", 10_000],
+    [7, "Agent 1", 10_000],
+    [8, "Cedar Point", 5_000],
+    [9, "Blue Mesa Coverage", 5_000],
+    [10, "Northstar", 2_500],
+    [11, "Fox Hollow Agency", 1_000],
+  ],
+  [[2, "Ridgeline Benefits", 100_000], [7, "Agent 1", 10_000]],
+  [[7, "Agent 1", 10_000]],
+  [],
+  [],
+  [],
+];
+
+/** The week holding `asked`, as `weekly_purchases` answers it on Dec 30, 2026. */
+function purchaseWeek(asked: string | null) {
+  const current = asked === null || asked >= "2026-12-27";
+  const [weekStart, previousWeek, nextWeek] = current
+    ? ["2026-12-27", "2026-12-20", null]
+    : ["2026-12-20", "2026-12-13", "2026-12-27"];
+  let runningLeads = 0;
+  let runningCents = 0;
+  const days = BUSY_WEEK.map((purchases, index) => {
+    const day = new Date(`${weekStart}T12:00:00Z`);
+    day.setUTCDate(day.getUTCDate() + index);
+    const customers = purchases.map(([id, name, leads]) => ({
+      customer: customer(id, name),
+      leads,
+      cents: leads / 2,
+    }));
+    const leads = customers.reduce((sum, row) => sum + row.leads, 0);
+    const cents = customers.reduce((sum, row) => sum + row.cents, 0);
+    runningLeads += leads;
+    runningCents += cents;
+    return {
+      date: day.toISOString().slice(0, 10),
+      upcoming: current && index > 3,
+      customers,
+      leads,
+      cents,
+      runningLeads,
+      runningCents,
+    };
+  });
+  return {
+    weekStart,
+    weekEnd: days[6]!.date,
+    previousWeek,
+    nextWeek,
+    days,
+    leads: runningLeads,
+    cents: runningCents,
+  };
+}
+
 export async function mockInsights(page: Page, overrides: Partial<typeof INSIGHTS> = {}) {
   await page.route(/\/api\/admin\/insights$/, (route) => json(route, { ...INSIGHTS, ...overrides }));
+  await page.route(/\/api\/admin\/weekly-purchases\?/, (route) =>
+    json(route, purchaseWeek(new URL(route.request().url()).searchParams.get("week"))),
+  );
 }

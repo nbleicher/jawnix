@@ -1,0 +1,142 @@
+/* One ruled box, like the operator tables: seven equal day columns whose
+   totals line up along the bottom, and the week's total beneath them. */
+.jx-week {
+  min-width: 0;
+  border: var(--jx-rule) solid var(--jx-line-strong);
+  background: var(--jx-color-surface);
+  font-size: var(--jx-text-sm);
+}
+
+.jx-week__days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(8.5rem, 1fr));
+  overflow-x: auto;
+}
+
+.jx-week__day {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.jx-week__day + .jx-week__day {
+  border-left: var(--jx-rule) solid var(--jx-line);
+}
+
+.jx-week__date {
+  margin: 0;
+  padding: var(--jx-space-2) var(--jx-space-3);
+  border-bottom: var(--jx-rule) solid var(--jx-line);
+  background: var(--jx-accent-soft);
+  font-size: var(--jx-text-sm);
+  font-weight: var(--jx-weight-semibold);
+}
+
+.jx-week__customers {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.jx-week__customers li,
+.jx-week__totals > div {
+  display: flex;
+  flex-direction: column;
+  gap: var(--jx-space-1);
+  padding: var(--jx-space-2) var(--jx-space-3);
+}
+
+.jx-week__customers li + li {
+  border-top: var(--jx-rule) solid var(--jx-line);
+}
+
+.jx-week__customers a {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+  overflow-wrap: anywhere;
+}
+
+.jx-week__none {
+  padding: var(--jx-space-2) var(--jx-space-3);
+}
+
+/* Leads on the left, dollars on the right. */
+.jx-week__figures {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  column-gap: var(--jx-space-2);
+  font-feature-settings: var(--jx-font-features-numeral);
+}
+
+.jx-week__totals {
+  margin: auto 0 0;
+  border-top: var(--jx-rule) solid var(--jx-line-strong);
+}
+
+.jx-week__totals dt {
+  color: var(--jx-ink-muted);
+}
+
+.jx-week__totals dd {
+  margin: 0;
+  font-weight: var(--jx-weight-semibold);
+}
+
+/* Always stacked, so every column's totals are the same height and line up. */
+.jx-week__totals .jx-week__figures {
+  flex-direction: column;
+}
+
+.jx-week__total {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--jx-space-2) var(--jx-space-5);
+  padding: var(--jx-space-3);
+  border-top: var(--jx-rule) solid var(--jx-line-strong);
+  background: var(--jx-accent-soft);
+  font-size: var(--jx-text-md);
+  font-weight: var(--jx-weight-semibold);
+}
+
+.jx-week__total .jx-week__figures {
+  column-gap: var(--jx-space-5);
+}
+
+.jx-week__pager {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--jx-space-2);
+}
+
+/* Below this the columns fit some amounts on one line and not others, so
+   every row stacks. */
+@media (min-width: 40.01rem) and (max-width: 87.99rem) {
+  .jx-week__customers .jx-week__figures {
+    flex-direction: column;
+  }
+}
+
+/* Phones stack the days (V8). */
+@media (max-width: 40rem) {
+  .jx-week__days {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .jx-week__day + .jx-week__day {
+    border-top: var(--jx-rule) solid var(--jx-line-strong);
+    border-left: 0;
+  }
+
+  .jx-week__totals .jx-week__figures {
+    flex-direction: row;
+  }
+
+  .jx-week__customers a {
+    align-self: flex-start;
+    min-height: 1.5rem;
+  }
+}

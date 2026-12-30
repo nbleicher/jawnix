@@ -425,6 +425,7 @@ export function AdminInsightsRoute() {
       width="data"
       density="data"
       description="Weekly review: revenue, customer trends, and which sources produce good leads."
+      actions={<ActionLink href="/app/admin/insights/purchases">Weekly purchases</ActionLink>}
     >
       <KpiRow label="Last 30 days">
         <Kpi
