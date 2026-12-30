@@ -1,5 +1,6 @@
-/* One ruled box, like the operator tables: seven equal day columns whose
-   totals line up along the bottom, and the week's total beneath them. */
+/* One ruled box, like the operator tables: seven equal day columns on shared
+   rows (the date, one row per Customer, the totals), and the week's total
+   beneath them. */
 .jx-week {
   min-width: 0;
   border: var(--jx-rule) solid var(--jx-line-strong);
@@ -9,13 +10,15 @@
 
 .jx-week__days {
   display: grid;
+  grid-template-rows: auto repeat(var(--jx-week-customers), auto) auto;
   grid-template-columns: repeat(7, minmax(8.5rem, 1fr));
   overflow-x: auto;
 }
 
 .jx-week__day {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-row: 1 / -1;
+  grid-template-rows: subgrid;
   min-width: 0;
 }
 
@@ -33,6 +36,9 @@
 }
 
 .jx-week__customers {
+  display: grid;
+  grid-row: 2 / -2;
+  grid-template-rows: subgrid;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -72,7 +78,8 @@
 }
 
 .jx-week__totals {
-  margin: auto 0 0;
+  grid-row: -2;
+  margin: 0;
   border-top: var(--jx-rule) solid var(--jx-line-strong);
 }
 
@@ -122,8 +129,22 @@
 
 /* Phones stack the days (V8). */
 @media (max-width: 40rem) {
-  .jx-week__days {
-    grid-template-columns: minmax(0, 1fr);
+  .jx-week__days,
+  .jx-week__day,
+  .jx-week__customers {
+    display: block;
+  }
+
+  .jx-week__customers li:empty {
+    display: none;
+  }
+
+  .jx-week__customers li + li {
+    border-top: 0;
+  }
+
+  .jx-week__customers li:not(:empty) ~ li {
+    border-top: var(--jx-rule) solid var(--jx-line);
   }
 
   .jx-week__day + .jx-week__day {

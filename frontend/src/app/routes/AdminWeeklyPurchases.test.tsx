@@ -86,6 +86,24 @@ describe("Weekly purchases", () => {
     expect(screen.getByText("Week total").parentElement).toHaveTextContent("Week total35,000 leads$175.00");
   });
 
+  it("keeps each customer on one row all week, the week's largest first", () => {
+    const data = week();
+    // Bought only on Wednesday, and less than either of Monday's customers.
+    data.days[3]!.customers.push({
+      customer: { id: 3, name: "Cedar Point", href: "/app/admin/customers/3" },
+      leads: 1_000,
+      cents: 500,
+    });
+    renderRoute(data);
+
+    const rows = (name: RegExp) =>
+      within(screen.getByRole("region", { name }))
+        .getAllByRole("listitem", { hidden: true })
+        .map((item) => item.querySelector("a")?.textContent ?? "");
+    expect(rows(/^Mon Dec 28/)).toEqual(["Harbor Insurance", "Agent 1", ""]);
+    expect(rows(/^Wed Dec 30/)).toEqual(["", "Agent 1", "Cedar Point"]);
+  });
+
   it("tells a day without purchases from a day still ahead", () => {
     renderRoute(week());
 

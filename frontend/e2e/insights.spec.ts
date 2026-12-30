@@ -87,6 +87,21 @@ test("Weekly purchases shows seven days with totals, a week at a time", async ({
   await expect(page.getByRole("region", { name: /^Wed Dec 30/ })).toBeVisible();
 });
 
+test("Weekly purchases keeps a customer on one row across the days", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name === "mobile", "Phones stack the days");
+  await page.goto("./admin/insights/purchases");
+  const top = async (day: RegExp, text: string) => {
+    const box = await page.getByRole("region", { name: day }).getByText(text, { exact: true }).boundingBox();
+    return Math.round(box!.y);
+  };
+
+  const agent = await top(/^Mon Dec 28/, "Agent 1");
+  expect(await top(/^Tue Dec 29/, "Agent 1")).toBe(agent);
+  expect(await top(/^Wed Dec 30/, "Agent 1")).toBe(agent);
+  expect(await top(/^Tue Dec 29/, "Ridgeline Benefits")).toBe(await top(/^Mon Dec 28/, "Ridgeline Benefits"));
+  expect(await top(/^Sun Dec 27/, "Day total")).toBe(await top(/^Mon Dec 28/, "Day total"));
+});
+
 test("Weekly purchases never scrolls the page sideways", async ({ page }) => {
   await page.goto("./admin/insights/purchases");
   await expect(page.getByRole("region", { name: /^Sat Jan 2/ })).toBeVisible();
